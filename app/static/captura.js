@@ -440,7 +440,7 @@ async function grabar(reto) {
   // Segundos del video en que se mostro la frase y en que termino: el servidor
   // solo escucha ese tramo, asi lo dicho durante los gestos no cuenta.
   let fraseInicio = null, fraseFin = null;
-  let ocupado = false, intervalo = 66;  // ~15 cuadros por segundo como maximo
+  let ocupado = false, intervalo = 66, manosListas = false;  // ~15 cuadros por segundo como maximo
   let run = 0, faceRun = 0, seenOpen = false, closed = false, lastFace = null, fraseTimer = null;
 
   const marcar = () => items.forEach((li, i) => {
@@ -488,36 +488,61 @@ async function grabar(reto) {
     fraseTimer = setTimeout(terminar, segundos * 1000);
   }
 
-  function empezarGrabacion() {
-    // En pedazos de 1 s (WebM): el video se va juntando mientras se graba y no
-    // depende de un solo envio al final (que algunos navegadores no hacen).
-    recorder.start(enPedazos ? 1000 : undefined);
-    inicioRec = performance.now();
-    $("rec").hidden = false;
+  function empezarGestos() {
     fase = "gesto";
     paso = -1;
     siguientePaso();
   }
 
   // El usuario decide cuando empieza; una cuenta corta le da tiempo de acomodarse.
+  // La grabadora arranca ANTES de la cuenta: en iPhone (y en cualquier navegador
+  // de iPhone) arrancarla tarda y congela la pantalla unos segundos; si arrancaba
+  // al terminar la cuenta, el "1" se quedaba trabado. Asi la espera queda en
+  // "Preparando…" y la cuenta corre pareja. La cuenta queda al inicio del video,
+  // con la persona de frente; no afecta las validaciones.
   btnGrabar.onclick = () => {
     if (fase !== "encuadre") return;
     fase = "cuenta";
     guiar("grabando");
     btnGrabar.hidden = true;
     const numero = $("cuentaAtras");
-    let n = 3;
+    numero.textContent = "Preparando…";
+    numero.classList.remove("tic");
+    numero.classList.add("preparando");
+    numero.hidden = false;
+    let n = 3, arrancada = false;
     const tic = () => {
-      if (n === 0) { numero.hidden = true; empezarGrabacion(); return; }
+      if (fase !== "cuenta") return;
+      if (n === 0) { numero.hidden = true; empezarGestos(); return; }
+      numero.classList.remove("preparando");
       numero.textContent = n;
-      numero.hidden = false;
       numero.classList.remove("tic");
       void numero.offsetWidth;  // reinicia la animacion
       numero.classList.add("tic");
       n -= 1;
       setTimeout(tic, 900);
     };
-    tic();
+    const arrancar = () => {
+      if (arrancada) return;
+      arrancada = true;
+      inicioRec = performance.now();
+      $("rec").hidden = false;
+      tic();
+    };
+    recorder.onstart = arrancar;
+    // Se deja pintar "Preparando…" antes de arrancar la grabadora.
+    setTimeout(() => {
+      // En pedazos de 1 s (WebM): el video se va juntando mientras se graba y no
+      // depende de un solo envio al final (que algunos navegadores no hacen).
+      try {
+        recorder.start(enPedazos ? 1000 : undefined);
+      } catch {
+        finalizar("No se pudo iniciar la grabación. Vuelve a intentarlo; este intento no se cuenta.");
+        return;
+      }
+      // Si el navegador no avisa que empezo (onstart), se sigue igual.
+      setTimeout(arrancar, 3000);
+    }, 50);
   };
 
   // Solo deja empezar con el rostro a la vista y a buena distancia (sin detector, de inmediato).
@@ -662,7 +687,11 @@ async function grabar(reto) {
       } else {
         ocupado = true;
         const enviado = { fase, paso, t0: performance.now() };
-        det.analizar(video, now, !!gesto?.startsWith("raise_")).then((r) => {
+        // Al encuadrar se pide una vez tambien la mano: asi el modelo de manos ya esta
+        // "caliente" y el primer gesto de mano no tarda de mas.
+        const conManos = !!gesto?.startsWith("raise_") || (fase === "encuadre" && !manosListas);
+        if (fase === "encuadre") manosListas = true;
+        det.analizar(video, now, conManos).then((r) => {
           ocupado = false;
           const dur = performance.now() - enviado.t0;
           // En la pagina se deja al menos el doble de respiro para que el video se pinte.
