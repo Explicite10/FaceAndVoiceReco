@@ -5,25 +5,33 @@
 export const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35";
 const MODELS = "https://storage.googleapis.com/mediapipe-models";
 
-async function createTask(Task, fileset, model, opts) {
-  for (const delegate of ["GPU", "CPU"]) {
+async function createTask(Task, fileset, model, opts, delegados) {
+  for (const delegate of delegados) {
     try {
       return await Task.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: model, delegate }, runningMode: "VIDEO", ...opts,
       });
-    } catch (e) { if (delegate === "CPU") throw e; }
+    } catch (e) { if (delegate === delegados[delegados.length - 1]) throw e; }
   }
 }
 
-export async function cargar() {
+// soloCpu: en algunos Android la GPU deja de responder al empezar a grabar (la
+// grabadora y el lienzo tambien la usan); entonces se vuelve a cargar en CPU.
+export async function cargar(soloCpu = false) {
+  const delegados = soloCpu ? ["CPU"] : ["GPU", "CPU"];
   const v = await import(`${MP}/vision_bundle.mjs`);
   const fileset = await v.FilesetResolver.forVisionTasks(`${MP}/wasm`);
   const cara = await createTask(v.FaceLandmarker, fileset,
     `${MODELS}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
-    { numFaces: 1, outputFaceBlendshapes: true });
+    { numFaces: 1, outputFaceBlendshapes: true }, delegados);
   const manos = await createTask(v.HandLandmarker, fileset,
-    `${MODELS}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, { numHands: 2 });
+    `${MODELS}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, { numHands: 2 }, delegados);
   return { cara, manos };
+}
+
+export function cerrar(tareas) {
+  try { tareas?.cara?.close(); } catch { /* ya cerrada */ }
+  try { tareas?.manos?.close(); } catch { /* ya cerrada */ }
 }
 
 // Mismos puntos que app/services/face_track.py. Los cuadros llegan sin espejo

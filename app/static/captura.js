@@ -442,6 +442,12 @@ async function grabar(reto) {
   let fraseInicio = null, fraseFin = null;
   let ocupado = false, intervalo = 66, manosListas = false;  // ~15 cuadros por segundo como maximo
   let run = 0, faceRun = 0, seenOpen = false, closed = false, lastFace = null, fraseTimer = null;
+  // Cuando llego la ultima respuesta del detector y cuando empezaron los gestos.
+  // En algunos Android el detector deja de contestar al empezar la grabacion; sin
+  // esto el paso esperaba el gesto para siempre hasta el tope del video.
+  let ultimaRespuesta = 0, inicioGestos = 0;
+  const SIN_RESPUESTA_MS = 4000;
+  const detectorCallado = (now) => !!det && now - Math.max(ultimaRespuesta, inicioGestos) > SIN_RESPUESTA_MS;
 
   const marcar = () => items.forEach((li, i) => {
     li.className = i < paso ? "done" : i === paso ? "current" : "";
@@ -490,6 +496,7 @@ async function grabar(reto) {
 
   function empezarGestos() {
     fase = "gesto";
+    inicioGestos = performance.now();
     paso = -1;
     siguientePaso();
   }
@@ -696,11 +703,16 @@ async function grabar(reto) {
           const dur = performance.now() - enviado.t0;
           // En la pagina se deja al menos el doble de respiro para que el video se pinte.
           intervalo = Math.min(300, Math.max(66, det.enPagina ? dur * 3 : dur));
+          if (r) ultimaRespuesta = performance.now();
           // Un resultado que llega tarde, de otro paso, se descarta.
           if (r && fase === enviado.fase && paso === enviado.paso) procesar(r.f, r.hands, performance.now());
-        });
+        }).catch(() => { ocupado = false; });  // un cuadro fallido no detiene la deteccion
       }
     }
+    // Detector sin contestar: los pasos avanzan por tiempo, como sin detector. El
+    // servidor revisa los gestos en el video igual. Si vuelve a contestar, se
+    // retoma la deteccion normal.
+    if (fase === "gesto" && detectorCallado(now)) procesar(null, null, now);
     requestAnimationFrame(tick);
   }
 
@@ -711,7 +723,8 @@ async function grabar(reto) {
       encuadre(faceRun >= TH.faceFrames, f);
     } else if (fase === "gesto") {
       const gesto = gestos[paso].gesture;
-      const listo = det ? cumplido(gesto, f, hands) : now - desde > 3500;
+      const porTiempo = !det || detectorCallado(now);
+      const listo = porTiempo ? now - desde > 3500 : cumplido(gesto, f, hands);
       if (listo) siguientePaso();
       else if (now - desde > 7000) $("pista").textContent = HINTS[gesto];
     }
