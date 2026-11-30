@@ -7,6 +7,22 @@
 // trae con import() dinamico, que si funciona aqui.
 
 let core = null, tareas = null;
+// Errores seguidos al analizar. En algunos Android la GPU deja de responder al
+// empezar la grabacion y cada cuadro falla: entonces se recarga en CPU (una vez).
+let fallos = 0, enCpu = false, recargando = false;
+const FALLOS_PARA_CPU = 5;
+
+async function pasarACpu() {
+  recargando = true;
+  try {
+    const nuevas = await core.cargar(true);
+    core.cerrar(tareas);
+    tareas = nuevas;
+    enCpu = true;
+  } catch { /* se queda como estaba; la pagina avanza por tiempo */ }
+  fallos = 0;
+  recargando = false;
+}
 
 self.onmessage = async (e) => {
   const m = e.data;
@@ -20,10 +36,14 @@ self.onmessage = async (e) => {
     }
   } else if (m.tipo === "cuadro") {
     let res = null;
-    try {
-      res = core.analizar(tareas, m.bitmap, m.t, m.manos);
-    } catch { /* un cuadro fallido no detiene nada */ }
+    if (!recargando) {
+      try {
+        res = core.analizar(tareas, m.bitmap, m.t, m.manos);
+        fallos = 0;
+      } catch { fallos += 1; /* un cuadro fallido no detiene nada */ }
+    }
     m.bitmap.close();
     self.postMessage({ tipo: "res", id: m.id, ...res });
+    if (fallos >= FALLOS_PARA_CPU && !enCpu && !recargando) pasarACpu();
   }
 };
