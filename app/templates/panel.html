@@ -378,6 +378,18 @@
       function dato(etiqueta, valor) { return `<div><dt>${etiqueta}</dt><dd>${valor}</dd></div>`; }
       // Con que abrio la persona la prueba y si le faltaba algo para que funcionara.
       const REQUISITOS = { https: "conexión segura (HTTPS)", camara: "acceso a la cámara", grabacion: "grabación de video (MediaRecorder)" };
+      // Tipo, marca/modelo, sistema y navegador (lo reporta el navegador: solo informativo).
+      const TIPOS_DISP = { telefono: "Teléfono", tablet: "Tablet", computadora: "Computadora" };
+      function dispositivo(d) {
+        if (!d) return '<span class="muted">sin dato</span>';
+        const equipo = d.nombre || [d.marca, d.modelo].filter(Boolean).join(" ");
+        const sis = [d.sistema, d.version_sistema].filter(Boolean).join(" ");
+        const nav = [d.navegador, d.version_navegador].filter(Boolean).join(" ");
+        const partes = [TIPOS_DISP[d.tipo], equipo, sis, nav].filter(Boolean);
+        const codigo = d.nombre && d.modelo ? ` <span class="muted" style="font-size:12px">${esc(d.modelo)}</span>` : "";
+        return partes.length ? esc(partes.join(" · ")) + codigo : '<span class="muted">sin dato</span>';
+      }
+
       function navegador(n) {
         if (!n) return '<span class="muted">sin dato</span>';
         const faltan = (n.faltan || []).map((f) => REQUISITOS[f] || f);
@@ -419,6 +431,7 @@
           dato("Inició la prueba", s.retos > 0 || s.pruebas > 0 ? "Sí" : "No") +
           dato("Pruebas enviadas", s.pruebas) +
           dato("Última prueba", s.ultima_prueba ? hora(s.ultima_prueba) : "—") +
+          dato("Dispositivo", dispositivo(s.navegador?.dispositivo)) +
           dato("Navegador", navegador(s.navegador));
 
         if (!intentos.length) {

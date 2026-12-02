@@ -9,7 +9,7 @@ from app.core.acceso import require_acceso
 from app.core.config import settings
 from app.core.rate_limit import challenge_limiter, qr_scan_limiter, verification_limiter
 from app.schemas.identity import ChallengeResponse, VerifyIdentityResponse, VerifyPhotoResponse
-from app.services import expediente
+from app.services import dispositivo, expediente
 from app.services.challenge import GESTURE_LABELS, create_challenge
 from app.services.identity_verification import verify_identity
 from app.services.photo_verification import verify_photo
@@ -114,8 +114,11 @@ async def _leer_navegador(request: Request) -> dict | None:
     if not isinstance(datos, dict):
         return None
     faltan = [str(f)[:40] for f in (datos.get("faltan") or []) if isinstance(f, str)][:10]
+    agente = str(datos.get("agente") or request.headers.get("user-agent") or "")[:400]
     return {
-        "agente": str(datos.get("agente") or "")[:400],
+        "agente": agente,
+        # Tipo, marca/modelo, sistema y navegador: solo informativo para el panel.
+        "dispositivo": dispositivo.armar(datos.get("dispositivo"), agente),
         "faltan": faltan,
         "detector": bool(datos.get("detector", True)),
         "compatible": not faltan,
