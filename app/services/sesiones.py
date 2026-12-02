@@ -34,7 +34,7 @@ from app import db
 from app.core.config import settings
 from app.core.rate_limit import session_limiter
 from app.core.security import require_project
-from app.services import entrega, evidencia, marca, proyectos
+from app.services import dispositivo, entrega, evidencia, marca, proyectos
 from app.services.challenge import GESTURE_LABELS, consume_challenge, create_challenge, discard_challenge
 from app.services.errors import CheckError
 from app.services.face_service import read_as_np_rgb
@@ -252,6 +252,7 @@ def vista(s: Sesion) -> dict:
         "finalizada": _iso(s.finalizada),
         "entrega": s.entrega,
         "metadata": s.metadata,
+        "dispositivo": (s.navegador or {}).get("dispositivo"),
     }
 
 
@@ -271,6 +272,7 @@ def _vista_db(row) -> dict:
         "finalizada": _iso(row["finalizada"]),
         "entrega": row["entrega"],
         "metadata": row["metadata"],
+        "dispositivo": (row["navegador"] or {}).get("dispositivo"),
     }
 
 
@@ -696,8 +698,11 @@ async def navegador_captura(token: str, request: Request):
     except Exception:
         raise HTTPException(status_code=422, detail="Se esperaba un objeto JSON.")
     faltan = [str(f)[:40] for f in (datos.get("faltan") or []) if isinstance(f, str)][:10]
+    agente = str(datos.get("agente") or request.headers.get("user-agent") or "")[:400]
     s.navegador = {
-        "agente": str(datos.get("agente") or "")[:400],
+        "agente": agente,
+        # Solo informativo: va al proyecto en "dispositivo" (webhook y consulta).
+        "dispositivo": dispositivo.armar(datos.get("dispositivo"), agente),
         "faltan": faltan,
         "detector": bool(datos.get("detector", True)),
         "compatible": not faltan,

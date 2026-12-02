@@ -530,6 +530,7 @@
           ["Regresa a", s.url_retorno ? `<span class="mono">${esc(s.url_retorno)}</span>` : "—"],
           ["Creada", fechaLarga(s.creada)],
           ["Vence", fechaLarga(s.expira)],
+          ["Dispositivo", dispositivo(s.navegador?.dispositivo)],
           ["Navegador", navegador(s.navegador)],
         ]) + "</section>";
 
@@ -537,6 +538,18 @@
           html += `<section class="reg-seccion"><h3>Metadata del proyecto</h3><pre class="json">${esc(JSON.stringify(s.metadata, null, 2))}</pre></section>`;
         }
         $("regCuerpo").innerHTML = html;
+      }
+
+      // Tipo, marca/modelo, sistema y navegador (lo reporta el navegador: solo informativo).
+      const TIPOS_DISP = { telefono: "Teléfono", tablet: "Tablet", computadora: "Computadora" };
+      function dispositivo(d) {
+        if (!d) return '<span class="sub-muted">sin dato</span>';
+        const equipo = d.nombre || [d.marca, d.modelo].filter(Boolean).join(" ");
+        const sis = [d.sistema, d.version_sistema].filter(Boolean).join(" ");
+        const nav = [d.navegador, d.version_navegador].filter(Boolean).join(" ");
+        const partes = [TIPOS_DISP[d.tipo], equipo, sis, nav].filter(Boolean);
+        const codigo = d.nombre && d.modelo ? ` <span class="mono sub-muted">${esc(d.modelo)}</span>` : "";
+        return partes.length ? esc(partes.join(" · ")) + codigo : '<span class="sub-muted">sin dato</span>';
       }
 
       // Con que abrio la persona la captura y si le faltaba algo para que funcionara.

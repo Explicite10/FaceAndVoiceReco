@@ -137,11 +137,43 @@ function compatibilidad() {
 const puedeDetectar = () => !!(window.WebAssembly && window.Worker && window.createImageBitmap);
 let incompatible = [];
 
+// Marca, modelo y versiones del dispositivo (solo informativo). En Android con Chrome,
+// Edge o Samsung Internet los Client Hints traen el modelo (el user agent dice "K");
+// Safari y Firefox no los tienen. El servidor completa lo que falte con el user agent.
+async function infoDispositivo() {
+  const ua = navigator.userAgentData;
+  if (!ua?.getHighEntropyValues) return {};
+  try {
+    const h = await Promise.race([
+      ua.getHighEntropyValues(["model", "platformVersion", "fullVersionList"]),
+      esperarMs(1500).then(() => null),
+    ]);
+    if (!h) return {};
+    const marcas = (h.fullVersionList || h.brands || []).filter((b) => !/not.?a.?brand/i.test(b.brand));
+    const nav = marcas.find((b) => /Edge|Samsung|Opera/i.test(b.brand)) || marcas.find((b) => /Chrome/i.test(b.brand)) || marcas[0];
+    const sistema = h.platform === "macOS" ? "macOS" : h.platform || null;
+    let version = h.platformVersion || null;
+    // En Windows, platformVersion 13 o mayor es Windows 11; de 1 a 10 es Windows 10.
+    if (sistema === "Windows" && version) version = parseInt(version, 10) >= 13 ? "11" : parseInt(version, 10) > 0 ? "10" : version;
+    return {
+      tipo: h.mobile ? "telefono" : (sistema === "Android" ? "tablet" : "computadora"),
+      modelo: h.model || null,
+      sistema,
+      version_sistema: version,
+      navegador: nav ? nav.brand.replace(/^Google /, "").replace(/^Microsoft /, "") : null,
+      version_navegador: nav ? String(nav.version).split(".")[0] : null,
+    };
+  } catch {
+    return {};
+  }
+}
+
 async function reportarNavegador(faltan) {
   try {
+    const dispositivo = await infoDispositivo();
     await fetch(`${API}/navegador`, {
       method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
-      body: JSON.stringify({ agente: navigator.userAgent, faltan, detector: puedeDetectar() }),
+      body: JSON.stringify({ agente: navigator.userAgent, faltan, detector: puedeDetectar(), dispositivo }),
     });
   } catch {}
 }

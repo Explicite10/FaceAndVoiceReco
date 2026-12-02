@@ -468,3 +468,22 @@ async def test_navegador_de_la_captura_queda_en_la_sesion(entorno, caplog):
     # Un navegador que si puede: queda como compatible.
     await c.post(f"/api/v1/captura/{token}/navegador", json={"agente": "Chrome", "faltan": []})
     assert s.navegador["compatible"] is True and s.navegador["detector"] is True
+
+
+async def test_dispositivo_llega_al_proyecto(entorno):
+    c = entorno["cliente"]
+    creada = await _crear(entorno)
+    assert creada["dispositivo"] is None  # aun no abre la pagina; los demas campos no cambian
+    token = _token(creada)
+    agente = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36"
+    await c.post(f"/api/v1/captura/{token}/navegador", json={
+        "agente": agente, "faltan": [],
+        "dispositivo": {"tipo": "telefono", "modelo": "SM-S936B", "sistema": "Android", "version_sistema": "17",
+                        "navegador": "Chrome", "version_navegador": "142", "nombre": "inventado"}})
+    r = await c.get(f"/api/v1/sesiones/{creada['id']}", headers={"X-API-Key": entorno["key"]})
+    d = r.json()["dispositivo"]
+    assert d["marca"] == "Samsung" and d["nombre"] == "Samsung Galaxy S25+" and d["version_sistema"] == "17"
+    # Una pagina vieja (sin "dispositivo") igual deja lo que dice el user agent.
+    await c.post(f"/api/v1/captura/{token}/navegador", json={"agente": agente, "faltan": []})
+    s = sesiones._sesiones[sesiones._por_token[token]]
+    assert s.navegador["dispositivo"]["navegador"] == "Chrome" and s.navegador["dispositivo"]["modelo"] is None
