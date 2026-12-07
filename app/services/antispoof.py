@@ -3,12 +3,17 @@
 Modelos de Silent-Face-Anti-Spoofing (Apache 2.0) convertidos a ONNX; ver
 app/assets/antispoof/NOTICE.
 """
+import logging
 import os
 import threading
 
 import cv2
 import numpy as np
 import onnxruntime as ort
+
+from app.core.config import settings
+
+logger = logging.getLogger("uvicorn.error")
 
 _ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "antispoof")
 # Cada modelo mira la cara con distinto contexto: 4.0x alcanza a ver bordes de pantalla.
@@ -20,14 +25,33 @@ _sessions: list[tuple[ort.InferenceSession, float]] | None = None
 _lock = threading.Lock()
 
 
+def _providers() -> list[str]:
+    if settings.antispoof_device != "cuda":
+        return ["CPUExecutionProvider"]
+    if "CUDAExecutionProvider" not in ort.get_available_providers():
+        raise RuntimeError(
+            "ANTISPOOF_DEVICE=cuda pero onnxruntime no trae CUDA: construir la imagen con GPU=1."
+        )
+    return ["CUDAExecutionProvider"]
+
+
 def load_antispoof_models() -> None:
     global _sessions
     with _lock:
         if _sessions is None:
-            _sessions = [
-                (ort.InferenceSession(os.path.join(_ASSETS, name), providers=["CPUExecutionProvider"]), scale)
+            providers = _providers()
+            sessions = [
+                (ort.InferenceSession(os.path.join(_ASSETS, name), providers=providers), scale)
                 for name, scale in _MODELS
             ]
+            for session, _ in sessions:
+                # Si CUDA no levanta, onnxruntime se cae a CPU sin error: aqui se detecta.
+                if session.get_providers()[0] != providers[0]:
+                    raise RuntimeError(f"MiniFASNet no quedo en {providers[0]}: {session.get_providers()}")
+                # Calentamiento: reserva la memoria de la GPU al arrancar.
+                session.run(None, {"input": np.zeros((1, 3, _INPUT, _INPUT), dtype=np.float32)})
+            _sessions = sessions
+            logger.info("Antispoof: MiniFASNet listo en %s", providers[0])
 
 
 def _crop(bgr: np.ndarray, box_xywh: list[int], scale: float) -> np.ndarray:

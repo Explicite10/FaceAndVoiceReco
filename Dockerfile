@@ -35,11 +35,17 @@ WORKDIR /app
 COPY requirements.txt /app/requirements.txt
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
-# GPU=1: librerias CUDA que necesita faster-whisper (CTranslate2) para correr
-# Whisper en la tarjeta. Solo con nvidia-container-toolkit en el servidor.
+# GPU=1: librerias CUDA para correr Whisper (CTranslate2) y MiniFASNet
+# (onnxruntime-gpu en lugar de onnxruntime) en la tarjeta.
+# Solo con nvidia-container-toolkit en el servidor.
 ARG GPU=0
-RUN if [ "$GPU" = "1" ]; then pip install nvidia-cublas-cu12==12.4.5.8 nvidia-cudnn-cu12==9.1.0.70; fi
-ENV LD_LIBRARY_PATH=/usr/local/lib/python3.12/site-packages/nvidia/cublas/lib:/usr/local/lib/python3.12/site-packages/nvidia/cudnn/lib
+RUN if [ "$GPU" = "1" ]; then \
+      pip uninstall -y onnxruntime && \
+      pip install onnxruntime-gpu==1.23.2 \
+        nvidia-cublas-cu12==12.4.5.8 nvidia-cudnn-cu12==9.1.0.70 \
+        nvidia-cuda-runtime-cu12==12.4.127 nvidia-cufft-cu12==11.2.1.3 nvidia-curand-cu12==10.3.5.147; \
+    fi
+ENV LD_LIBRARY_PATH=/usr/local/lib/python3.12/site-packages/nvidia/cublas/lib:/usr/local/lib/python3.12/site-packages/nvidia/cudnn/lib:/usr/local/lib/python3.12/site-packages/nvidia/cuda_runtime/lib:/usr/local/lib/python3.12/site-packages/nvidia/cufft/lib:/usr/local/lib/python3.12/site-packages/nvidia/curand/lib
 
 # Modelo de ASR horneado en la imagen: sin esto, el primer request tras cada
 # reinicio se descargaria ~250MB desde Hugging Face.

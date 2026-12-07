@@ -64,6 +64,12 @@ class Settings(BaseModel):
     asr_device: str = os.getenv("ASR_DEVICE", "cpu")                # "cuda" en el servidor con GPU
     asr_compute_type: str = os.getenv("ASR_COMPUTE_TYPE", "int8")   # "float16" con GPU
     asr_cpu_threads: int = int(os.getenv("ASR_CPU_THREADS", "4"))
+    # MiniFASNet (antispoofing): "cuda" con onnxruntime-gpu (imagen con GPU=1).
+    # Por defecto sigue a ASR_DEVICE.
+    antispoof_device: str = os.getenv("ANTISPOOF_DEVICE") or os.getenv("ASR_DEVICE", "cpu")
+    # REQUIRE_GPU=true: si la GPU no responde el servicio no arranca, en vez de
+    # caerse a CPU sin avisar. Con restart: always Docker lo reintenta solo.
+    require_gpu: bool = os.getenv("REQUIRE_GPU", "false").lower() in ("1", "true", "yes")
     asr_language: str = "es"             # fijo: el autodetect falla en clips cortos
     asr_beam_size: int = 5
     # La frase esperada como contexto de Whisper: con ruido se inclina a oir esas
