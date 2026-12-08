@@ -248,20 +248,67 @@ h2 { font-size: 21px; font-weight: 600; }
 .countdown-big.preparando { font-size: 22px; font-weight: 700; }
 @keyframes tic { 0% { transform: scale(1.4); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 100% { opacity: .85; } }
 
-/* Confirmacion breve al completar un paso. */
+/* Silueta guia ("fantasma"): rasgos de una cara dentro del ovalo que hacen el
+   gesto pedido. Solo anima transform y opacity (lo compone la GPU del equipo,
+   sin repintar), asi no le quita tiempo a la camara ni al detector. Es HTML
+   encima del video: no sale en la grabacion. */
+.fantasma {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%);
+  height: 72%; aspect-ratio: 3 / 4; pointer-events: none;
+  opacity: .78; animation: aparecer .3s ease both;
+}
+.fantasma svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fantasma .sombra { stroke: rgba(0, 0, 0, .32); stroke-width: 4.8; }
+.fantasma .luz { stroke: #fff; stroke-width: 2.4; }
+/* La palma va ampliada 1.9x: sus trazos se adelgazan para verse igual que la cara. */
+.fantasma .mano .sombra { stroke-width: 2.5; }
+.fantasma .mano .luz { stroke-width: 1.26; }
+.fantasma .pupila { fill: rgba(255, 255, 255, .95); stroke: none; }
+.fantasma .rasgos, .fantasma .ojo, .fantasma .flecha, .fantasma .mano { transform-box: fill-box; transform-origin: center; will-change: transform; }
+.fantasma .flecha, .fantasma .mano-lado { display: none; }
+@keyframes aparecer { from { opacity: 0; } }
+
+/* Girar: los rasgos se van hacia un lado (como se ve en el espejo) y regresan. */
+.fantasma[data-gesto="turn_left"] .rasgos { animation: girar-izq 2.2s ease-in-out infinite; }
+.fantasma[data-gesto="turn_right"] .rasgos { animation: girar-der 2.2s ease-in-out infinite; }
+.fantasma[data-gesto="turn_left"] .flecha.izq, .fantasma[data-gesto="turn_right"] .flecha.der { display: block; }
+.fantasma .flecha.izq { animation: empujar-izq 2.2s ease-in-out infinite; }
+.fantasma .flecha.der { animation: empujar-der 2.2s ease-in-out infinite; }
+@keyframes girar-izq { 0%, 12%, 88%, 100% { transform: none; } 42%, 68% { transform: translateX(-17px) scaleX(.8); } }
+@keyframes girar-der { 0%, 12%, 88%, 100% { transform: none; } 42%, 68% { transform: translateX(17px) scaleX(.8); } }
+@keyframes empujar-izq { 0%, 12% { transform: none; opacity: .2; } 42%, 68% { transform: translateX(-9px); opacity: 1; } 100% { transform: none; opacity: .2; } }
+@keyframes empujar-der { 0%, 12% { transform: none; opacity: .2; } 42%, 68% { transform: translateX(9px); opacity: 1; } 100% { transform: none; opacity: .2; } }
+
+/* Parpadear: los ojos se cierran un momento y se abren. */
+.fantasma[data-gesto="blink"] .ojo { animation: parpadear 2s ease-in-out infinite; }
+@keyframes parpadear { 0%, 30%, 72%, 100% { transform: none; } 42%, 60% { transform: scaleY(.08); } }
+
+/* Mano: la palma sube a un lado de la cara. */
+.fantasma[data-gesto="raise_left_hand"] .mano-lado.izq, .fantasma[data-gesto="raise_right_hand"] .mano-lado.der { display: block; }
+.fantasma .mano { animation: alzar 2.2s ease-in-out infinite; }
+@keyframes alzar { 0% { transform: translateY(46px); opacity: 0; } 35%, 80% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+
+/* Confirmacion al completar un paso: palomita verde al centro del video. */
 .burst { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.burst svg {
-  width: 76px; height: 76px; padding: 16px; border-radius: 50%;
-  background: var(--accent-2-real); color: #fff;
-  box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent-2-real) 30%, transparent);
-  animation: pop .7s ease forwards;
+.burst-ok {
+  position: relative; display: grid; place-items: center;
+  height: 30%; max-height: 112px; min-height: 64px; aspect-ratio: 1; border-radius: 50%;
+  background: #17b26a; color: #fff;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, .35);
+  animation: pop .9s ease forwards;
+}
+.burst-ok svg { width: 56%; height: 56%; }
+.burst-ok::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  border: 4px solid #17b26a; animation: onda .9s ease-out forwards;
 }
 @keyframes pop {
-  0% { transform: scale(.4); opacity: 0; }
-  30% { transform: scale(1.05); opacity: 1; }
-  75% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1); opacity: 0; }
+  0% { transform: scale(.3); opacity: 0; }
+  25% { transform: scale(1.08); opacity: 1; }
+  40%, 80% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.05); opacity: 0; }
 }
+@keyframes onda { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.7); opacity: 0; } }
 
 .panel { display: flex; flex-direction: column; gap: 12px; }
 .panel-head { display: flex; flex-direction: column; gap: 10px; }

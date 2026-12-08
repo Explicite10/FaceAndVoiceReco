@@ -383,6 +383,30 @@ const ETIQUETAS = {
   raise_left_hand: "Mano", raise_right_hand: "Mano", frase: "Frase",
 };
 
+// Silueta guia: rasgos de una cara que hacen el gesto pedido dentro del ovalo.
+// Cada trazo va dos veces (sombra oscura y linea clara) para verse sobre cualquier
+// fondo. La anima el CSS (transform y opacity): no usa el hilo de la pagina.
+const PALMA = '<path d="M8 13V6.5a1.5 1.5 0 013 0V12M11 11V4.5a1.5 1.5 0 013 0V11M14 11V6a1.5 1.5 0 013 0v7"/><path d="M17 13a1.5 1.5 0 013 0v1.5A7.5 7.5 0 0112.5 22h-.8a6.5 6.5 0 01-5.4-2.9l-2.6-3.9a1.5 1.5 0 012.4-1.8L8 15"/>';
+const doble = (d) => `<g class="sombra">${d}</g><g class="luz">${d}</g>`;
+const ojo = (cx) => `<g class="ojo">${doble(`<ellipse cx="${cx}" cy="74" rx="9" ry="5.5"/>`)}<circle class="pupila" cx="${cx}" cy="74" r="2.4"/></g>`;
+const FANTASMA = `<svg viewBox="0 0 120 160">
+  <g class="rasgos">
+    ${doble('<path d="M33 62q10-6 19-1M68 61q9-5 19 1"/><path d="M60 80v15q0 4-6 4"/><path d="M45 114q15 9 30 0"/>')}
+    ${ojo(43)}${ojo(77)}
+  </g>
+  <g class="flecha izq">${doble('<path d="M2 66l-12 12 12 12M-10 78h18"/>')}</g>
+  <g class="flecha der">${doble('<path d="M118 66l12 12-12 12M130 78h-18"/>')}</g>
+  <g class="mano-lado izq" transform="translate(-33 52) scale(1.9)"><g class="mano">${doble(PALMA)}</g></g>
+  <g class="mano-lado der" transform="translate(153 52) scale(-1.9 1.9)"><g class="mano">${doble(PALMA)}</g></g>
+</svg>`;
+function fantasma(gesto) {
+  const el = $("fantasma");
+  if (!el) return;
+  if (gesto && !el.firstChild) el.innerHTML = FANTASMA;
+  if (gesto) el.dataset.gesto = gesto;
+  el.hidden = !gesto;
+}
+
 const mmss = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 async function grabar(reto) {
@@ -419,6 +443,7 @@ async function grabar(reto) {
   $("btnListo").hidden = true;
   $("rec").hidden = true;
   $("bien").hidden = true;
+  fantasma(null);
   $("cuentaAtras").hidden = true;
   $("sCamara").classList.remove("leyendo");
   const btnGrabar = $("btnGrabar");
@@ -486,21 +511,32 @@ async function grabar(reto) {
     li.querySelector(".estado").textContent = i < paso ? "Listo" : i === paso ? "Ahora" : "";
   });
 
+  const CELEBRA_MS = 900;
   function celebrar() {
     const b = $("bien");
     b.hidden = true;
     void b.offsetWidth;  // reinicia la animacion
     b.hidden = false;
-    setTimeout(() => { b.hidden = true; }, 700);
+    setTimeout(() => { b.hidden = true; }, CELEBRA_MS);
   }
 
   function siguientePaso() {
-    if (paso >= 0 && fase === "gesto") celebrar();
+    const celebro = paso >= 0 && fase === "gesto";
+    if (celebro) celebrar();
+    fantasma(null);
     paso += 1; run = 0; seenOpen = false; closed = false; desde = performance.now();
     marcar();
     $("pasoN").textContent = `Paso ${paso + 1} de ${total}`;
     if (paso < gestos.length) {
       mostrarPaso(gestos[paso].gesture, gestos[paso].instruction, "", true);
+      // En el gesto de mano se quita el ovalo: la gente creia que la mano debia
+      // quedar adentro. Queda solo la silueta; en los demas gestos el ovalo regresa.
+      $("guia").hidden = gestos[paso].gesture.startsWith("raise_");
+      // La silueta del gesto siguiente aparece cuando se quita la palomita.
+      const esperado = paso;
+      setTimeout(() => {
+        if (fase === "gesto" && paso === esperado) fantasma(gestos[esperado].gesture);
+      }, celebro ? CELEBRA_MS : 0);
       return;
     }
     fase = "frase";
@@ -642,6 +678,7 @@ async function grabar(reto) {
     if (fase === "fin") return;
     if (fase === "frase") fraseFin = (performance.now() - inicioRec) / 1000;
     fase = "fin";
+    fantasma(null);
     clearTimeout(fraseTimer);
     $("btnListo").hidden = true;
     $("pasoN").textContent = "Guardando…";
@@ -672,6 +709,7 @@ async function grabar(reto) {
     clearTimeout(vigia);
     clearTimeout(fraseTimer);
     fase = "fin";
+    fantasma(null);
     $("rec").hidden = true;
     // La camara y el microfono se apagan ya: asi la repeticion con sonido no
     // interfiere con el siguiente intento.
