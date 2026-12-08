@@ -218,6 +218,8 @@
       .fantasma .sombra { stroke: rgba(0,0,0,.32); stroke-width: 4.8; }
       .fantasma .luz { stroke: #fff; stroke-width: 2.4; }
       .fantasma .contorno { stroke: rgba(255,255,255,.55); stroke-width: 1.6; }
+      /* En el gesto de mano no va el ovalo: la gente creia que la mano debia quedar adentro. */
+      .fantasma[data-gesto^="raise_"] .contorno { display: none; }
       /* La palma va ampliada 1.9x: sus trazos se adelgazan para verse igual que la cara. */
       .fantasma .mano .sombra { stroke-width: 2.5; }
       .fantasma .mano .luz { stroke-width: 1.26; }
