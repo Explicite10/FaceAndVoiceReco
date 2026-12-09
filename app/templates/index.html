@@ -326,6 +326,7 @@
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
     </style>
     <link rel="stylesheet" href="static/resultado.css" />
+    <link rel="stylesheet" href="static/captura-id.css" />
   </head>
   <body data-min="{{ min_duration_sec }}" data-max="{{ max_duration_sec }}"
         data-turn="{{ turn_offset }}" data-blink-closed="{{ blink_closed }}" data-blink-open="{{ blink_open }}">
@@ -348,10 +349,10 @@
       <div class="container">
         <p class="eyebrow">Onboarding digital</p>
         <h1>Confirma la identidad de tus clientes en segundos</h1>
-        <p class="lead">Comparamos el rostro con la INE y confirmamos que hay una persona real frente a la cámara,
+        <p class="lead">Comparamos el rostro con tu identificación (INE, pasaporte o licencia) y confirmamos que hay una persona real frente a la cámara,
           con un reto de movimientos y una frase leída en voz alta.</p>
         <div class="features">
-          <span class="feature"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>Rostro vs. INE</span>
+          <span class="feature"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>Rostro vs. identificación</span>
           <span class="feature"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Prueba de vida</span>
           <span class="feature"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-2a2 2 0 0 0-4 0"/></svg>Reto de movimientos</span>
           <span class="feature"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>Frase hablada</span>
@@ -368,7 +369,7 @@
           </button>
           <button class="tab" role="tab" id="tabPhoto" aria-controls="flowPhoto" aria-selected="false">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
-            Foto vs. INE
+            Foto vs. identificación
           </button>
         </div>
       </div>
@@ -382,16 +383,16 @@
                 <div class="step-num"><span>1</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
                 <div>
                   <h2>Identificación oficial</h2>
-                  <p>Sube una foto clara del frente de la INE.</p>
+                  <p id="idPaso">Toma una foto clara del frente de tu identificación.</p>
                 </div>
               </div>
+              <div id="idCaptura"></div>
               <label class="dropzone">
                 <input type="file" id="idFile" accept="image/*" />
                 <span class="dz-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4M14 14h4"/></svg></span>
                 <span><b>Arrastra la imagen o haz clic para elegirla</b><small>JPG, PNG o WEBP · máximo 8 MB</small></span>
               </label>
               <div class="captura-movil">
-                <label class="btn btn-primary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>Tomar foto<input type="file" id="idFileCam" accept="image/*" capture="environment" hidden /></label>
                 <label class="btn" for="idFile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Subir archivo</label>
               </div>
               <div id="idPrevBox"></div>
@@ -504,16 +505,16 @@
                 <div class="step-num"><span>1</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
                 <div>
                   <h2>Identificación oficial</h2>
-                  <p>Sube una foto clara del frente de la INE.</p>
+                  <p id="pIdPaso">Toma una foto clara del frente de tu identificación.</p>
                 </div>
               </div>
+              <div id="pIdCaptura"></div>
               <label class="dropzone">
                 <input type="file" id="pIdFile" accept="image/*" />
                 <span class="dz-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4M14 14h4"/></svg></span>
                 <span><b>Arrastra la imagen o haz clic para elegirla</b><small>JPG, PNG o WEBP · máximo 8 MB</small></span>
               </label>
               <div class="captura-movil">
-                <label class="btn btn-primary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>Tomar foto<input type="file" id="pIdFileCam" accept="image/*" capture="environment" hidden /></label>
                 <label class="btn" for="pIdFile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Subir archivo</label>
               </div>
               <div id="pIdPrevBox"></div>
@@ -604,6 +605,7 @@
     </div>
 
     <script src="static/resultado.js"></script>
+    <script src="static/captura-id.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
       const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
@@ -672,6 +674,23 @@
 
       // Arrastrar y soltar: asigna el archivo al input y dispara su onchange.
       // "Tomar foto": pasa la foto de la camara al input de siempre y dispara su onchange.
+      // Bajo la vista previa: si se tomo con la guia lo dice; si se subio un archivo,
+      // avisa (sin bloquear) cuando parece tener reflejo, estar oscura o borrosa.
+      async function avisoCalidadId(input, file, caja) {
+        const guiada = input.dataset.guiada === "1";
+        delete input.dataset.guiada;
+        if (!file) return;
+        const box = $(caja);
+        if (guiada) {
+          box.insertAdjacentHTML("beforeend", '<p class="cid-guiada">Tomada con la guía: buena calidad.</p>');
+          return;
+        }
+        const avisos = await CapturaId.revisarArchivo(file);
+        if (!avisos.length || input.files[0] !== file) return;
+        box.insertAdjacentHTML("beforeend", `<div class="cid-aviso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span>La foto ${esc(avisos.join(", "))}. ` +
+          "Para que la comparación salga bien, tómala con la guía (sin reflejo sobre la foto de la cara).</span></div>");
+      }
+
       function camaraPara(camId, inputId) {
         $(camId).addEventListener("change", (e) => {
           const f = e.target.files[0];
@@ -950,6 +969,7 @@
       $("idFile").onchange = (e) => {
         idFile = e.target.files[0] || null;
         $("idPrevBox").innerHTML = idFile ? previewCard(idFile) : "";
+        avisoCalidadId(e.target, idFile, "idPrevBox");
         refreshSend();
       };
 
@@ -1495,6 +1515,7 @@
         const ext = (videoMime || "").includes("mp4") ? "mp4" : "webm";
         const fd = new FormData();
         fd.append("id_image", idFile, idFile.name);
+        fd.append("tipo_documento", CapturaId.tipo("idFile"));
         fd.append("video", videoBlob, `prueba.${ext}`);
         if (challenge) fd.append("challenge_id", challenge.challenge_id);
         if ($("thr").value) fd.append("match_threshold_percent", $("thr").value);
@@ -1526,7 +1547,7 @@
 
       $("result").innerHTML = emptyState("Sube la identificación, graba la prueba de vida y presiona Verificar identidad.");
       dropzone("idFile");
-      camaraPara("idFileCam", "idFile");
+      CapturaId.montar({ inputId: "idFile", contenedor: $("idCaptura"), textoPaso: $("idPaso") });
       // La pagina cargo en un navegador real: ahora si cuenta como escaneo en el tablero.
       // Se manda tambien con que navegador abrio y si le falta algo para la captura.
       const incompatible = compatibilidad();
@@ -1606,6 +1627,7 @@
       $("pIdFile").onchange = (e) => {
         pIdFile = e.target.files[0] || null;
         pPreview("pIdPrevBox", pIdFile);
+        avisoCalidadId(e.target, pIdFile, "pIdPrevBox");
         pRefresh();
       };
 
@@ -1658,6 +1680,7 @@
 
         const fd = new FormData();
         fd.append("id_image", pIdFile, pIdFile.name);
+        fd.append("tipo_documento", CapturaId.tipo("pIdFile"));
         fd.append("photo", pPhoto, pPhoto.name);
         if ($("pThr").value) fd.append("match_threshold_percent", $("pThr").value);
 
@@ -1680,7 +1703,7 @@
       $("pResult").innerHTML = emptyState("Sube la identificación y una foto de la persona, y presiona Comparar foto.");
       dropzone("pIdFile");
       dropzone("pPhotoFile");
-      camaraPara("pIdFileCam", "pIdFile");
+      CapturaId.montar({ inputId: "pIdFile", contenedor: $("pIdCaptura"), textoPaso: $("pIdPaso") });
       camaraPara("pPhotoFileCam", "pPhotoFile");
     </script>
   </body>

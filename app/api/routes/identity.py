@@ -47,7 +47,12 @@ def _diagnosticar_voz(reporte: dict, diag: str | None) -> None:
     logger.warning("Voz fallo %s | servidor: %s | navegador: %s", fallos, error, (diag or "sin diagnostico")[:1000])
 
 
-async def _registrar(request: Request, tipo: str, reporte: dict, archivos: dict[str, UploadFile]) -> None:
+# Documentos que la pagina deja elegir; cualquier otro valor se guarda como "otro".
+DOCUMENTOS = {"ine", "pasaporte", "licencia"}
+
+
+async def _registrar(request: Request, tipo: str, reporte: dict, archivos: dict[str, UploadFile],
+                     documento: str | None = None) -> None:
     """Suma la prueba a la sesion del QR (resultado y codigos de lo que fallo) y guarda su
     expediente en disco: la INE y el video, o la INE y la foto."""
     sid = getattr(request.state, "sesion", None)
@@ -58,6 +63,8 @@ async def _registrar(request: Request, tipo: str, reporte: dict, archivos: dict[
     # Lo mismo que vio la persona (checks y porcentajes) para "Ver registro" del panel;
     # sin errores tecnicos internos ni metadatos.
     detalle = {k: reporte.get(k) for k in ("result", "checks", "details", "processing_time_ms")}
+    if documento:
+        detalle["documento"] = documento if documento in DOCUMENTOS else "otro"
     intento_id = await db.registrar_prueba(sid, tipo, bool(reporte["result"]["approved"]), fallos,
                                            reporte.get("processing_time_ms"), detalle)
     if intento_id is None:
@@ -181,6 +188,9 @@ async def verify_identity_endpoint(
     diag: Optional[str] = Form(
         None, max_length=1500, description="Datos tecnicos de la grabacion (navegador, formato, microfono)."
     ),
+    tipo_documento: Optional[str] = Form(
+        None, max_length=20, description="Identificacion que eligio la persona: ine, pasaporte o licencia."
+    ),
 ):
     """Rostro del video vs identificacion + gestos del reto + frase hablada, en el mismo video.
 
@@ -202,7 +212,7 @@ async def verify_identity_endpoint(
         ventana_frase=(frase_inicio, frase_fin) if frase_inicio is not None else None,
     ))
     _diagnosticar_voz(reporte, diag)
-    await _registrar(request, "video", reporte, {"ine": id_image, "video": video})
+    await _registrar(request, "video", reporte, {"ine": id_image, "video": video}, tipo_documento)
     return reporte
 
 
@@ -221,6 +231,9 @@ async def verify_photo_endpoint(
         le=100,
         description="Porcentaje minimo de similitud facial para aprobar. Si se omite: 70.",
     ),
+    tipo_documento: Optional[str] = Form(
+        None, max_length=20, description="Identificacion que eligio la persona: ine, pasaporte o licencia."
+    ),
 ):
     """Rostro de una foto vs identificacion, con validaciones de calidad y anti-spoofing de la foto.
 
@@ -228,5 +241,5 @@ async def verify_photo_endpoint(
     `match_threshold_percent` fija el % minimo de similitud (default 70).
     """
     reporte = await _con_turno(verify_photo(id_image, photo, match_threshold_percent))
-    await _registrar(request, "foto", reporte, {"ine": id_image, "foto": photo})
+    await _registrar(request, "foto", reporte, {"ine": id_image, "foto": photo}, tipo_documento)
     return reporte
