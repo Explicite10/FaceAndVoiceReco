@@ -146,6 +146,12 @@ class Settings(BaseModel):
     # Vigencia de las ligas de evidencia (video, fotogramas, cara de la INE) que
     # trae el webhook cuando la sesion las pide. Minimo 30 minutos.
     evidence_minutes: int = max(30, int(os.getenv("EVIDENCE_MINUTES", "60")))
+    # Archivo de revision: carpeta donde se guardan la INE y el video de cada
+    # intento para verlos en el panel (en produccion, la carpeta compartida del
+    # servidor de archivos montada en el contenedor). Vacio = no se guarda nada.
+    archivo_dir: str = os.getenv("ARCHIVO_DIR", "").strip()
+    # Dias que se conservan antes de borrarse solos.
+    archivo_dias: int = max(1, int(os.getenv("ARCHIVO_DIAS", "30")))
     delivery_timeout_sec: float = float(os.getenv("DELIVERY_TIMEOUT_SEC", "20"))
     delivery_retries: int = int(os.getenv("DELIVERY_RETRIES", "2"))
     # Acepta webhook_url / url_retorno con http:// (solo desarrollo local).

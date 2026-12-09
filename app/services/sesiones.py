@@ -7,11 +7,15 @@
 3. Al aprobar (o agotar intentos) se entrega el reporte JSON firmado al
    webhook del proyecto y el usuario regresa a url_retorno.
 
-La INE solo vive en memoria como vector de 128 numeros mientras la sesion esta
-activa, y el video solo mientras se analiza. En PostgreSQL queda el resumen
-(estado, decision, checks fallidos, entrega), nunca datos biometricos. Si el
-proyecto lo pide, el webhook trae ligas temporales al video, fotogramas y cara
-de la INE del intento final; se borran al vencer o cuando el proyecto lo pide.
+Para comparar, la INE solo vive en memoria como vector de 128 numeros mientras
+la sesion esta activa, y el video solo mientras se analiza. En PostgreSQL queda
+el resumen (estado, decision, checks fallidos, entrega), nunca datos biometricos.
+Si el proyecto lo pide, el webhook trae ligas temporales al video, fotogramas y
+cara de la INE del intento final; se borran al vencer o cuando el proyecto lo pide.
+
+Aparte, si ARCHIVO_DIR esta configurado, la INE y el video de cada intento se
+guardan en esa carpeta para revisarlos en el panel (archivo.py); se borran solos
+a los ARCHIVO_DIAS dias.
 """
 import asyncio
 import json
@@ -34,7 +38,7 @@ from app import db
 from app.core.config import settings
 from app.core.rate_limit import session_limiter
 from app.core.security import require_project
-from app.services import dispositivo, entrega, evidencia, marca, proyectos
+from app.services import archivo, dispositivo, entrega, evidencia, marca, proyectos
 from app.services.challenge import GESTURE_LABELS, consume_challenge, create_challenge, discard_challenge
 from app.services.errors import CheckError
 from app.services.face_service import read_as_np_rgb
@@ -359,6 +363,7 @@ async def _procesar(s: Sesion, video_path: str, reto: dict, ventana: tuple[float
     informe = None
     datos_evidencia = None
     medidas: dict = {}
+    numero = s.intentos
     try:
         async with _procesamiento:
             informe = await analyze_video(video_path, s.id_emb, reto["phrase"], s.umbral_rostro, reto, t0,
@@ -377,6 +382,9 @@ async def _procesar(s: Sesion, video_path: str, reto: dict, ventana: tuple[float
     except Exception:
         logger.exception("Fallo el analisis de la sesion %s", s.id)
     finally:
+        # Copia para revisar en el panel (todos los intentos, pasen o no).
+        if archivo.activo() and not s.local:
+            await asyncio.to_thread(archivo.guardar_video, s.id, numero, video_path)
         try:
             os.remove(video_path)
         except OSError:
@@ -518,6 +526,11 @@ async def crear_sesion(
     # La cara de la INE se revisa ya: no tiene caso mandar al usuario a grabar
     # si no se va a poder comparar. La imagen se descarta aqui mismo.
     np_ine = await _leer_ine(ine_imagen)
+    # La foto tal como llego, para el archivo de revision (si esta activo).
+    ine_original = None
+    if archivo.activo():
+        await ine_imagen.seek(0)
+        ine_original = await ine_imagen.read()
     try:
         id_emb = await embed_id_image(np_ine)
     except CheckError as exc:
@@ -557,6 +570,8 @@ async def crear_sesion(
     )
     await _persistir(s)
     _guardar_memoria(s)
+    if ine_original:
+        await asyncio.to_thread(archivo.guardar_ine, s.id, ine_original)
     return vista(s)
 
 

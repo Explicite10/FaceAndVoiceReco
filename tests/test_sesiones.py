@@ -83,6 +83,8 @@ async def entorno(monkeypatch):
 
     monkeypatch.setattr(sesiones, "embed_id_image", embed)
     monkeypatch.setattr(sesiones, "_leer_ine", leer_ine)
+    # La imagen de prueba no es una foto: las medidas de la cara no aplican.
+    monkeypatch.setattr(sesiones, "medir_cara", lambda np_ine: {"caras": 0})
     monkeypatch.setattr(sesiones, "analyze_video", analizar)
 
     cliente = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://vida.test")
@@ -487,3 +489,27 @@ async def test_dispositivo_llega_al_proyecto(entorno):
     await c.post(f"/api/v1/captura/{token}/navegador", json={"agente": agente, "faltan": []})
     s = sesiones._sesiones[sesiones._por_token[token]]
     assert s.navegador["dispositivo"]["navegador"] == "Chrome" and s.navegador["dispositivo"]["modelo"] is None
+
+
+async def test_archivo_guarda_ine_y_video_de_cada_intento(entorno, tmp_path, monkeypatch):
+    from app.services import archivo
+
+    monkeypatch.setattr(settings, "archivo_dir", str(tmp_path))
+    s = await _crear(entorno)
+    entorno["resultados"].extend([_informe(False, ("blink",)), _informe(True)])
+    assert (await _intento(entorno, _token(s)))["estado"] == "pendiente"
+    assert (await _intento(entorno, _token(s)))["aprobada"] is True
+
+    guardados = archivo.listar(s["id"])
+    assert [a["nombre"] for a in guardados] == ["ine.jpg", "intento-1.webm", "intento-2.webm"]
+    # La INE queda tal como llego, y cada video tal como se subio.
+    assert open(archivo.ruta(s["id"], "ine.jpg")[0], "rb").read() == INE[1]
+    assert open(archivo.ruta(s["id"], "intento-1.webm")[0], "rb").read() == b"x" * 10
+
+
+async def test_sin_archivo_no_se_guarda_nada(entorno, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "archivo_dir", "")
+    s = await _crear(entorno)
+    entorno["resultados"].append(_informe(True))
+    assert (await _intento(entorno, _token(s)))["aprobada"] is True
+    assert os.listdir(tmp_path) == []

@@ -34,6 +34,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Archivo de revision (INE y video de cada intento, para verlos en el panel):
+    # descomentar y poner ARCHIVO_DIR=/archivo en .env. La carpeta del servidor
+    # (aqui /mnt/prueba-vida, la carpeta compartida del servidor de archivos) debe
+    # poder escribirla el usuario 1000, que es con el que corre el contenedor.
+    # volumes:
+    #   - /mnt/prueba-vida:/archivo
     # GPU NVIDIA para Whisper y MiniFASNet. Requiere nvidia-container-toolkit.
     deploy:
       resources:

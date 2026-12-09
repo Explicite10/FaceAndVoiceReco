@@ -5,20 +5,22 @@
 /panel/datos          -> totales y graficas en JSON (refresco cada 15 s)
 /panel/sesiones       -> una pagina de la tabla
 /panel/sesion/<id>    -> una sesion con sus intentos (modal "Ver registro")
+/panel/sesion/<id>/archivo/<nombre> -> la INE o el video de un intento (archivo de revision)
 
-Solo lee el resumen que ya se guarda en PostgreSQL: no toca la API ni la captura.
+Lee el resumen que ya se guarda en PostgreSQL y, si ARCHIVO_DIR esta configurado,
+las fotos y videos guardados para revision. No toca la API ni la captura.
 """
 import asyncio
 
 from fastapi import APIRouter, Depends, Form, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app import db
 from app.core import acceso
 from app.core.config import settings
 from app.core.rate_limit import login_global_limiter, login_ip_limiter
-from app.services import panel
+from app.services import archivo, panel
 
 templates = Jinja2Templates(directory="app/templates")
 router = APIRouter(include_in_schema=False)
@@ -153,4 +155,25 @@ async def panel_sesion(request: Request, sesion_id: str):
     datos = await panel.detalle_sesion(sesion_id) if len(sesion_id) <= 64 else None
     if datos is None:
         return JSONResponse({"detail": "No encontrado"}, status_code=404, headers=_ENCABEZADOS)
+    # INE y videos guardados para revision (vacio si no hay archivo o ya se borraron).
+    datos["archivo"] = {
+        "activo": archivo.activo(),
+        "dias": settings.archivo_dias,
+        "archivos": await asyncio.to_thread(archivo.listar, sesion_id),
+    }
     return JSONResponse(datos, headers=_ENCABEZADOS)
+
+
+@router.get("/panel/sesion/{sesion_id}/archivo/{nombre}")
+async def panel_archivo(request: Request, sesion_id: str, nombre: str):
+    """La INE o el video de un intento, solo para el administrador del panel."""
+    if not acceso.es_admin(request):
+        return _no_autorizado()
+    encontrado = await asyncio.to_thread(archivo.ruta, sesion_id, nombre)
+    if encontrado is None:
+        return JSONResponse({"detail": "No encontrado"}, status_code=404, headers=_ENCABEZADOS)
+    ruta, tipo = encontrado
+    return FileResponse(ruta, media_type=tipo, headers={
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+        "Content-Disposition": f'inline; filename="{sesion_id}-{nombre}"',
+    })

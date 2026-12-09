@@ -12,7 +12,7 @@ from fastapi.templating import Jinja2Templates
 from app import db
 from app.api.routes.identity import router as identity_router
 from app.core.config import settings
-from app.services import sesiones
+from app.services import archivo, sesiones
 from app.services.antispoof import load_antispoof_models
 from app.services.asr_engine import load_model
 from app.services.audio_liveness import verify_voice_from_path
@@ -32,6 +32,8 @@ async def _mantenimiento() -> None:
     while True:
         try:
             await sesiones.mantenimiento()
+            # Borra del archivo de revision lo que ya paso de ARCHIVO_DIAS (una vez por hora).
+            await asyncio.to_thread(archivo.limpiar_si_toca)
         except Exception:
             logger.exception("Error en el mantenimiento de sesiones")
         await asyncio.sleep(15)
@@ -47,6 +49,8 @@ async def lifespan(app: FastAPI):
     await db.connect()
     if db.enabled():
         await sesiones.recuperar_al_arrancar()
+    if archivo.activo():
+        logger.info("Archivo de revision activo en %s (se conserva %d dias)", settings.archivo_dir, settings.archivo_dias)
     if settings.demo:
         logger.warning("DEMO activo: pagina de prueba en / y API directa sin llave si no hay API_KEYS.")
     if settings.lab:

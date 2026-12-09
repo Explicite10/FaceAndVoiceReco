@@ -262,6 +262,11 @@ details.field > summary { cursor: pointer; font-size: 13px; font-weight: 600; co
 details.field[open] > summary { margin-bottom: 4px; }
 .intento summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--navy); margin-bottom: 6px; }
 .intento pre.json { max-height: 360px; }
+/* Archivo de revision: foto de la identificacion y video de cada intento. */
+.archivo-ine { display: inline-block; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; line-height: 0; }
+.archivo-ine img { display: block; max-width: 100%; max-height: 320px; }
+.archivo-video { margin-top: 8px; }
+.archivo-video video { display: block; width: 100%; max-width: 420px; max-height: 420px; border-radius: 10px; background: #000; }
 .kv { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: 14px; }
 .kv dt { color: var(--muted); font-weight: 600; }
 .kv dd { margin: 0; overflow-wrap: anywhere; }

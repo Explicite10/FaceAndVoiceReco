@@ -466,7 +466,13 @@
         pintarRegistro(datos);
       }
 
-      function pintarRegistro({ sesion: s, intentos }) {
+      function pintarRegistro({ sesion: s, intentos, archivo }) {
+        // Archivo de revision: la INE y el video de cada intento, si se guardaron.
+        const guardados = archivo?.archivos || [];
+        const liga = (nombre) => `/panel/sesion/${encodeURIComponent(s.id)}/archivo/${encodeURIComponent(nombre)}`;
+        const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;
+        const fotoIne = guardados.find((a) => a.nombre.startsWith("ine."));
+        const videoDe = (n) => guardados.find((a) => a.nombre.startsWith(`intento-${n}.`));
         $("regTitulo").textContent = `${s.proyecto} · ${s.referencia_externa || "sin referencia"}`;
         $("regEtapa").innerHTML = RESULTADO[s.resultado] || "";
 
@@ -476,6 +482,16 @@
           ${dato("Intentos", `${s.intentos} de ${s.max_intentos}`)}
           ${dato("Estado", esc(ESTADO[s.estado] || s.estado))}
         </dl>`;
+
+        html += '<section class="reg-seccion"><h3>Identificación recibida</h3>';
+        html += fotoIne
+          ? `<a class="archivo-ine" href="${liga(fotoIne.nombre)}" target="_blank" rel="noopener">
+               <img src="${liga(fotoIne.nombre)}" alt="Foto de la identificación" loading="lazy" /></a>
+             <p class="sub-muted" style="margin:6px 0 0">Tal como la mandó el proyecto (${mb(fotoIne.bytes)}). Clic para verla completa. Se borra a los ${esc(archivo.dias)} días.</p>`
+          : `<p class="sub-muted" style="margin:0">${archivo?.activo
+              ? `No hay foto guardada: la sesión es anterior al archivo o ya pasaron ${esc(archivo.dias)} días.`
+              : "El archivo de fotos y videos no está activado en este servidor."}</p>`;
+        html += "</section>";
 
         html += '<section class="reg-seccion"><h3>Intentos</h3>';
         if (!intentos.length) {
@@ -501,12 +517,15 @@
               Audio: voz ${esc(a.voz_db)} dB · fondo ${esc(a.fondo_db)} dB · diferencia <b class="${a.relacion_db < 10 ? "bad-text" : ""}">${esc(a.relacion_db)} dB</b>${a.limpiado ? " (limpiado)" : ""}</p>` : "";
           const json = r ? `<details style="margin-top:8px"><summary>Respuesta completa (JSON)</summary>
               <pre class="json">${esc(JSON.stringify(r.reporte ?? r, null, 2))}</pre></details>` : "";
+          const v = videoDe(i.numero);
+          const video = v ? `<details class="archivo-video"><summary>Ver el video del intento (${mb(v.bytes)})</summary>
+              <video controls preload="none" playsinline src="${liga(v.nombre)}"></video></details>` : "";
           html += `<div class="intento">
             <div class="intento-head"><b>Intento ${i.numero}</b>
               <span>${i.aprobado ? '<span class="pill ok">Aprobado</span>' : '<span class="pill bad">No aprobado</span>'}</span></div>
             <div class="sub-muted">${fechaLarga(i.creado)}${i.duracion_ms != null ? ` · análisis de ${(i.duracion_ms / 1000).toFixed(1)} s` : ""}</div>
             ${fallos ? `<ul>${fallos}</ul>` : ""}
-            ${resumen}${medidas}${audio}${vio}${json}
+            ${resumen}${medidas}${audio}${vio}${video}${json}
           </div>`;
         }
         html += "</section>";
