@@ -495,13 +495,18 @@ async def test_archivo_guarda_ine_y_video_de_cada_intento(entorno, tmp_path, mon
     from app.services import archivo
 
     monkeypatch.setattr(settings, "archivo_dir", str(tmp_path))
+    CARA = bytes([255, 216]) + b"cara"
+    monkeypatch.setattr(sesiones.evidencia, "recorte_rostro", lambda np_ine: CARA)
     s = await _crear(entorno)
     entorno["resultados"].extend([_informe(False, ("blink",)), _informe(True)])
     assert (await _intento(entorno, _token(s)))["estado"] == "pendiente"
     assert (await _intento(entorno, _token(s)))["aprobada"] is True
 
     guardados = archivo.listar(s["id"])
-    assert [a["nombre"] for a in guardados] == ["ine.jpg", "intento-1.webm", "intento-2.webm"]
+    assert [a["nombre"] for a in guardados] == ["ine.jpg", "cara-ine.jpg", "intento-1.webm", "intento-2.webm"]
+    assert open(archivo.ruta(s["id"], "cara-ine.jpg")[0], "rb").read() == CARA
+    # La cara va al archivo aunque el proyecto no la pidio por webhook.
+    assert sesiones._sesiones[s["id"]].rostro_ine is None
     # La INE queda tal como llego, y cada video tal como se subio.
     assert open(archivo.ruta(s["id"], "ine.jpg")[0], "rb").read() == INE[1]
     assert open(archivo.ruta(s["id"], "intento-1.webm")[0], "rb").read() == b"x" * 10

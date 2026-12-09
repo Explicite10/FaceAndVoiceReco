@@ -536,8 +536,14 @@ async def crear_sesion(
     except CheckError as exc:
         raise HTTPException(status_code=422, detail="No se detectó un rostro en ine_imagen.") from exc
     medidas_ine = await asyncio.to_thread(medir_cara, np_ine)
-    # Solo el recorte de la cara, y solo si se pidio: el resto de la INE se descarta.
-    rostro_ine = await asyncio.to_thread(evidencia.recorte_rostro, np_ine) if incluir_rostro_ine else None
+    # El recorte de la cara: para el webhook si se pidio, y para el archivo de revision.
+    rostro_ine = None
+    if incluir_rostro_ine or archivo.activo():
+        try:
+            rostro_ine = await asyncio.to_thread(evidencia.recorte_rostro, np_ine)
+        except Exception:
+            # Sin recorte la sesion sigue: el webhook y el archivo van sin la cara.
+            logger.exception("No se pudo recortar la cara de la INE")
     del np_ine
 
     s = Sesion(
@@ -565,13 +571,14 @@ async def crear_sesion(
         incluir_video=incluir_video,
         incluir_fotogramas=incluir_fotogramas,
         incluir_rostro_ine=incluir_rostro_ine,
-        rostro_ine=rostro_ine,
+        rostro_ine=rostro_ine if incluir_rostro_ine else None,
         medidas_ine=medidas_ine,
     )
     await _persistir(s)
     _guardar_memoria(s)
     if ine_original:
         await asyncio.to_thread(archivo.guardar_ine, s.id, ine_original)
+        await asyncio.to_thread(archivo.guardar_cara, s.id, rostro_ine)
     return vista(s)
 
 

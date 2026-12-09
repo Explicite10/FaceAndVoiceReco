@@ -472,6 +472,7 @@
         const liga = (nombre) => `/panel/sesion/${encodeURIComponent(s.id)}/archivo/${encodeURIComponent(nombre)}`;
         const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;
         const fotoIne = guardados.find((a) => a.nombre.startsWith("ine."));
+        const caraIne = guardados.find((a) => a.nombre.startsWith("cara-ine."));
         const videoDe = (n) => guardados.find((a) => a.nombre.startsWith(`intento-${n}.`));
         $("regTitulo").textContent = `${s.proyecto} · ${s.referencia_externa || "sin referencia"}`;
         $("regEtapa").innerHTML = RESULTADO[s.resultado] || "";
@@ -484,10 +485,13 @@
         </dl>`;
 
         html += '<section class="reg-seccion"><h3>Identificación recibida</h3>';
+        const figura = (a, titulo, clase) => `<figure class="${clase}">
+            <a href="${liga(a.nombre)}" target="_blank" rel="noopener"><img src="${liga(a.nombre)}" alt="${titulo}" loading="lazy" /></a>
+            <figcaption>${titulo}</figcaption></figure>`;
         html += fotoIne
-          ? `<a class="archivo-ine" href="${liga(fotoIne.nombre)}" target="_blank" rel="noopener">
-               <img src="${liga(fotoIne.nombre)}" alt="Foto de la identificación" loading="lazy" /></a>
-             <p class="sub-muted" style="margin:6px 0 0">Tal como la mandó el proyecto (${mb(fotoIne.bytes)}). Clic para verla completa. Se borra a los ${esc(archivo.dias)} días.</p>`
+          ? `<div class="archivo-fotos">${figura(fotoIne, "Identificación tal como llegó", "archivo-ine")}${
+               caraIne ? figura(caraIne, "Cara que se comparó", "archivo-cara") : ""}</div>
+             <p class="sub-muted" style="margin:6px 0 0">Clic en una imagen para verla completa. Se borran a los ${esc(archivo.dias)} días.</p>`
           : `<p class="sub-muted" style="margin:0">${archivo?.activo
               ? `No hay foto guardada: la sesión es anterior al archivo o ya pasaron ${esc(archivo.dias)} días.`
               : "El archivo de fotos y videos no está activado en este servidor."}</p>`;

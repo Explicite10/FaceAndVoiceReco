@@ -59,6 +59,16 @@ def test_guarda_ine_y_videos(carpeta, tmp_path_factory):
     assert not [n for n in os.listdir(carpeta / SESION) if n.endswith(".tmp")]
 
 
+def test_guarda_la_cara_de_la_ine(carpeta, tmp_path_factory):
+    archivo.guardar_video(SESION, 1, _video(tmp_path_factory.mktemp("s")))
+    archivo.guardar_cara(SESION, JPEG)
+    archivo.guardar_ine(SESION, PNG)
+    archivo.guardar_cara("ses_" + "d4" * 16, None)  # sin cara no escribe nada
+    assert [a["nombre"] for a in archivo.listar(SESION)] == ["ine.png", "cara-ine.jpg", "intento-1.webm"]
+    assert archivo.ruta(SESION, "cara-ine.jpg")[1] == "image/jpeg"
+    assert archivo.listar("ses_" + "d4" * 16) == []
+
+
 def test_extension_de_la_ine_por_contenido(carpeta):
     archivo.guardar_ine(SESION, PNG)
     assert [a["nombre"] for a in archivo.listar(SESION)] == ["ine.png"]

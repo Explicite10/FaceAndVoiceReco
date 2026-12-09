@@ -6,7 +6,8 @@ evidencia que se entrega al proyecto por webhook (evidencia.py), que es temporal
 
 Se guarda en ARCHIVO_DIR, una carpeta por sesion:
 
-    <ARCHIVO_DIR>/ses_<id>/ine.jpg
+    <ARCHIVO_DIR>/ses_<id>/ine.jpg          la foto tal como llego
+    <ARCHIVO_DIR>/ses_<id>/cara-ine.jpg     la cara que se uso para comparar
     <ARCHIVO_DIR>/ses_<id>/intento-1.webm
 
 En produccion ARCHIVO_DIR es la carpeta compartida del servidor de archivos,
@@ -25,7 +26,7 @@ from app.core.config import settings
 logger = logging.getLogger("uvicorn.error")
 
 _SESION = re.compile(r"^ses_[0-9a-f]{32}$")
-_NOMBRE = re.compile(r"^(ine\.(jpg|png|webp)|intento-[0-9]{1,2}\.(webm|mp4|mov|m4v|avi|mkv))$")
+_NOMBRE = re.compile(r"^(ine\.(jpg|png|webp)|cara-ine\.jpg|intento-[0-9]{1,2}\.(webm|mp4|mov|m4v|avi|mkv))$")
 _TIPOS = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
           ".webm": "video/webm", ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime",
           ".mkv": "video/x-matroska", ".avi": "video/x-msvideo"}
@@ -81,6 +82,22 @@ def guardar_ine(sesion_id: str, datos: bytes) -> None:
         logger.exception("Archivo: no se pudo guardar la INE de la sesion %s", sesion_id)
 
 
+def guardar_cara(sesion_id: str, jpeg: bytes | None) -> None:
+    """Recorte de la cara de la INE (ya derecha) que se comparo contra el video."""
+    carpeta = _carpeta(sesion_id)
+    if carpeta is None or not jpeg:
+        return
+
+    def escribir(ruta: str) -> None:
+        with open(ruta, "wb") as f:
+            f.write(jpeg)
+
+    try:
+        _escribir(carpeta, "cara-ine.jpg", escribir)
+    except Exception:
+        logger.exception("Archivo: no se pudo guardar la cara de la INE de la sesion %s", sesion_id)
+
+
 def guardar_video(sesion_id: str, numero: int, origen: str) -> None:
     """Copia del video de un intento, tal como lo subio el navegador."""
     carpeta = _carpeta(sesion_id)
@@ -112,7 +129,8 @@ def listar(sesion_id: str) -> list[dict]:
         except OSError:
             continue
         archivos.append({"nombre": nombre, "tipo": _TIPOS[os.path.splitext(nombre)[1]], "bytes": peso})
-    return sorted(archivos, key=lambda a: (not a["nombre"].startswith("ine."), a["nombre"]))
+    orden = lambda a: (0 if a["nombre"].startswith("ine.") else 1 if a["nombre"].startswith("cara-") else 2, a["nombre"])  # noqa: E731
+    return sorted(archivos, key=orden)
 
 
 def ruta(sesion_id: str, nombre: str) -> tuple[str, str] | None:
