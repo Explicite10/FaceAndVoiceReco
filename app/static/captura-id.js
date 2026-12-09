@@ -39,12 +39,15 @@
   // Umbrales sobre la copia chica del marco (unos 360 px de ancho).
   const MUESTRA_ANCHO = 360;
   const BRILLO_MIN = 70, BRILLO_MAX = 215;
-  const NITIDEZ_MIN = 70;          // varianza del laplaciano
-  const MOVIMIENTO_MAX = 7;        // diferencia media entre cuadros (0-255)
+  const NITIDEZ_MIN = 55;          // varianza del laplaciano (un poco de temblor la baja)
+  // Diferencia media entre cuadros (0-255). Tolera el temblor normal de la mano: solo
+  // avisa con movimiento claro y sostenido (dos revisiones seguidas, ~0.4 s).
+  const MOVIMIENTO_MAX = 16;
+  const MOVIMIENTO_SEGUIDAS = 2;
   const REFLEJO_CARA_MAX = 0.012;  // fraccion de pixeles quemados sobre la foto de la cara
   const REFLEJO_TOTAL_MAX = 0.045; // fraccion de pixeles quemados en toda la identificacion
   const BORDES_MIN = 2;            // lados del marco donde se ve el borde de la identificacion
-  const ESTABLE_MS = 700;          // tiempo con todo bien antes de activar el boton
+  const ESTABLE_MS = 500;          // tiempo con todo bien antes de activar el boton
   const RESPALDO_MS = 15000;       // si nunca queda perfecto, se permite tomarla igual
   const ANALISIS_MS = 200;
 
@@ -211,7 +214,7 @@
   function abrirCamara(inputId) {
     const e = estado[inputId];
     const doc = DOCUMENTOS[e.tipo];
-    let stream = null, timer = null, cerrado = false, okDesde = 0, inicio = performance.now(), anterior = null;
+    let stream = null, timer = null, cerrado = false, okDesde = 0, inicio = performance.now(), anterior = null, movidas = 0;
 
     const capa = $c("div", "cid-capa");
     capa.setAttribute("role", "dialog");
@@ -303,6 +306,7 @@
         movimiento = s / (anterior.length / 7);
       }
       anterior = res.l.lum;
+      movidas = movimiento > MOVIMIENTO_MAX ? movidas + 1 : 0;
       const bordes = ladosConBorde(res.l, MARGEN);
 
       let problema = null;
@@ -311,7 +315,7 @@
       else if (res.reflejoTotal > REFLEJO_TOTAL_MAX) problema = "Hay un reflejo de luz: aléjate de la lámpara o la ventana";
       else if (res.brillo > BRILLO_MAX) problema = "Hay demasiada luz";
       else if (bordes < BORDES_MIN) problema = "Acerca la identificación hasta que llene el marco";
-      else if (movimiento > MOVIMIENTO_MAX) problema = "No te muevas";
+      else if (movidas >= MOVIMIENTO_SEGUIDAS) problema = "Sostén la identificación un poco más quieta";
       else if (res.nitidez < NITIDEZ_MIN) problema = "Enfocando… mantén la identificación quieta";
 
       const ahora = performance.now();
