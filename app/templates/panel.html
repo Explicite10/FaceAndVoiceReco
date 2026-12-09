@@ -475,7 +475,7 @@
       }
 
       // ---------------- expediente del intento: INE, video y foto (servidos por /panel/evidencia/<id>)
-      const ETIQUETA_ARCHIVO = { ine: "Identificación (INE)", video: "Video de la prueba de vida", foto: "Foto de la persona" };
+      const ETIQUETA_ARCHIVO = { ine: "Identificación (INE)", cara: "Cara de la INE (la que se comparó)", video: "Video de la prueba de vida", foto: "Foto de la persona" };
       const tamano = (b) => b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
       const ICONO_ABRIR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>';
       const ICONO_BAJAR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
@@ -486,7 +486,7 @@
             '<p class="modal-nota" style="margin-top:0">Este intento no tiene archivos guardados (se hizo antes de que se guardara el expediente).</p></section>';
         }
         // INE y foto primero (imagenes), el video al final y a todo lo ancho.
-        const orden = { ine: 0, foto: 1, video: 2 };
+        const orden = { ine: 0, cara: 1, foto: 2, video: 3 };
         const tarjetas = [...archivos].sort((a, b) => (orden[a.tipo] ?? 9) - (orden[b.tipo] ?? 9)).map((a) => {
           const url = `/panel/evidencia/${a.id}`;
           const vista = a.mime.startsWith("video/")

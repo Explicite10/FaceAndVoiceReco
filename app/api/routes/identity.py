@@ -64,7 +64,11 @@ async def _registrar(request: Request, tipo: str, reporte: dict, archivos: dict[
         return
     # Si guardar el expediente falla, la persona igual recibe su resultado: queda en el log.
     try:
-        guardados = await expediente.guardar(sid, intento_id, archivos)
+        por_guardar: dict = dict(archivos)
+        # El recorte de la cara de la INE que se comparo, para verlo junto a la credencial.
+        if "ine" in archivos and (cara := await expediente.recorte_cara(archivos["ine"])):
+            por_guardar["cara"] = cara
+        guardados = await expediente.guardar(sid, intento_id, por_guardar)
         try:
             await db.registrar_evidencias(intento_id, guardados)
         except Exception:

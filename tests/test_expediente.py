@@ -116,3 +116,19 @@ def test_borrar_sesion_borra_rutas_y_archivos():
     assert asyncio.run(db.borrar_sesion(sid)) is True
     assert not carpeta.exists() and db._mem_evidencias == [] and asyncio.run(db.detalle_sesion(sid)) is None
     assert asyncio.run(db.borrar_sesion(sid)) is False
+
+
+def test_guarda_el_recorte_de_la_cara_en_bytes():
+    sid = asyncio.run(db.crear_sesion())
+    iid = asyncio.run(db.registrar_prueba(sid, "video", True, [], 1000, {"result": {"approved": True}}))
+    cara = JPG[:600]
+    g = asyncio.run(expediente.guardar(sid, iid, {"ine": subir("ine.jpg", JPG), "cara": cara}))
+    por_tipo = {x["tipo"]: x for x in g}
+    assert por_tipo["cara"]["ruta"] == f"{sid}/{iid}/cara.jpg" and por_tipo["cara"]["mime"] == "image/jpeg"
+    assert (expediente.base() / por_tipo["cara"]["ruta"]).read_bytes() == cara
+    assert por_tipo["cara"]["sha256"] == hashlib.sha256(cara).hexdigest()
+
+
+def test_recorte_que_falla_no_truena():
+    # Bytes que no son imagen: no hay recorte, pero tampoco error.
+    assert asyncio.run(expediente.recorte_cara(subir("ine.jpg", b"no-es-imagen"))) is None

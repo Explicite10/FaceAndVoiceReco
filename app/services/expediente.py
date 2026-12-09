@@ -2,18 +2,24 @@
 
 Los archivos se guardan en binario, tal cual llegaron, en
     <EVIDENCIA_DIR>/<sesion>/<intento>/ine.jpg | video.webm | foto.jpg
+y, ademas, el recorte de la cara de la INE que se comparo (cara.jpg).
 En la base solo va la ruta relativa, el tipo, el tamaño y su SHA-256 (para
 comprobar despues que no cambio). Nada se guarda en base64 ni dentro de la base.
 
 No son publicos: solo se sirven por /panel/evidencia/<id> con sesion de admin.
 """
+import asyncio
 import hashlib
 import logging
 import re
 import shutil
+from io import BytesIO
 from pathlib import Path
 
 import aiofiles
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
 from fastapi import Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 
@@ -61,8 +67,47 @@ async def _copiar(upload: UploadFile, destino: Path) -> tuple[int, str]:
     return total, h.hexdigest()
 
 
-async def guardar(sid: str, intento_id: int, archivos: dict[str, UploadFile]) -> list[dict]:
-    """Guarda los archivos del intento. `archivos`: {"ine": ..., "video": ...} o {"ine": ..., "foto": ...}.
+def _recortar(datos: bytes, margen: float = 0.3) -> bytes | None:
+    """La cara de la INE, ya derecha, con margen alrededor, en JPEG. None si no hay cara."""
+    from app.services.face_engine import detect_faces, pick_best_face
+    from app.services.orientacion import enderezar_imagen
+
+    rgb = np.array(ImageOps.exif_transpose(Image.open(BytesIO(datos))).convert("RGB"))
+    rgb = enderezar_imagen(rgb)[0]  # igual que la comparacion: la credencial puede venir girada
+    cara = pick_best_face(detect_faces(rgb))
+    if cara is None:
+        return None
+    h, w = rgb.shape[:2]
+    x1, y1, x2, y2 = (float(v) for v in cara.bbox)
+    mx, my = (x2 - x1) * margen, (y2 - y1) * margen
+    x1, y1 = max(0, int(x1 - mx)), max(0, int(y1 - my))
+    x2, y2 = min(w, int(x2 + mx)), min(h, int(y2 + my))
+    if x2 <= x1 or y2 <= y1:
+        return None
+    ok, jpg = cv2.imencode(".jpg", cv2.cvtColor(rgb[y1:y2, x1:x2], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return jpg.tobytes() if ok else None
+
+
+async def recorte_cara(ine: UploadFile) -> bytes | None:
+    """Recorte de la cara de la INE para el expediente. Si falla, None (el resto se guarda igual)."""
+    try:
+        await ine.seek(0)
+        datos = await ine.read()
+        return await asyncio.to_thread(_recortar, datos)
+    except Exception:
+        logger.exception("No se pudo recortar la cara de la INE")
+        return None
+
+
+async def _escribir_bytes(datos: bytes, destino: Path) -> tuple[int, str]:
+    async with aiofiles.open(destino, "wb") as out:
+        await out.write(datos)
+    return len(datos), hashlib.sha256(datos).hexdigest()
+
+
+async def guardar(sid: str, intento_id: int, archivos: dict[str, UploadFile | bytes]) -> list[dict]:
+    """Guarda los archivos del intento. `archivos`: {"ine": ..., "video": ...} o {"ine": ..., "foto": ...},
+    mas "cara" (bytes JPEG del recorte) si se pudo sacar.
 
     Devuelve lo que va a la base: tipo, ruta relativa, mime, bytes y sha256.
     """
@@ -73,6 +118,13 @@ async def guardar(sid: str, intento_id: int, archivos: dict[str, UploadFile]) ->
     guardados = []
     try:
         for tipo, upload in archivos.items():
+            if isinstance(upload, bytes):
+                ext, mime = _tipo_imagen(upload[:16])
+                destino = carpeta / f"{tipo}{ext}"
+                total, sha = await _escribir_bytes(upload, destino)
+                guardados.append({"tipo": tipo, "ruta": destino.relative_to(base()).as_posix(),
+                                  "mime": mime, "bytes": total, "sha256": sha})
+                continue
             await upload.seek(0)
             if tipo == "video":
                 ext, mime = _tipo_video(upload.filename)
