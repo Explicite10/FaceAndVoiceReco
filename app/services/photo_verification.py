@@ -8,7 +8,7 @@ from fastapi import UploadFile
 from app.core.config import settings
 from app.services.antispoof import real_probability
 from app.services.face_engine import (
-    cosine_similarity, detect_faces, embed, pick_best_face
+    cosine_similarity, detect_faces, embed, personas, pick_best_face
 )
 from app.services.face_service import (
     ensure_image,
@@ -47,7 +47,7 @@ def compare_photo_with_id(
                 real_probability(cv2.cvtColor(np_photo, cv2.COLOR_RGB2BGR), photo_face.bbox), 4
             ),
         },
-        "faces_in_photo": len(photo_faces),
+        "faces_in_photo": personas(photo_faces),
         "similarity": None if similarity is None else round(similarity, 6),
         "similarity_percent": percent,
         # Se compara el % que se muestra, para que lo visto y lo decidido coincidan.

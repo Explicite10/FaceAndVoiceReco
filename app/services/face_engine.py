@@ -127,6 +127,18 @@ def de_frente(row: np.ndarray) -> bool:
     return giro <= MAX_GIRO_FRENTE and inclinacion <= MAX_INCLINACION_FRENTE
 
 
+def personas(faces: list[Face]) -> int:
+    """Cuantas personas hay: la cara principal (la mas grande) mas las demas que el detector
+    ve con suficiente seguridad (settings.multi_face_min_score). Un objeto del fondo que se
+    parece a una cara (p. ej. un adorno con luces) sale con poca confianza y no cuenta."""
+    from app.core.config import settings  # import tardio: config no depende de los modelos
+
+    principal = pick_best_face(faces)
+    if principal is None:
+        return 0
+    return 1 + sum(1 for f in faces if f is not principal and f.score >= settings.multi_face_min_score)
+
+
 def pick_best_face(faces):
     if not faces:
         return None

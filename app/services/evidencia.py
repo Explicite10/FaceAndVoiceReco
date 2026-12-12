@@ -13,7 +13,7 @@ import subprocess
 import cv2
 import numpy as np
 
-from app.services.face_engine import MAX_GIRO_FRENTE, detect_faces, pick_best_face, pose
+from app.services.face_engine import MAX_GIRO_FRENTE, detect_faces, personas, pick_best_face, pose
 from app.services.image_quality import sharpness
 from app.services.orientacion import girar, orientacion
 
@@ -88,9 +88,9 @@ def fotogramas_de_frente(path: str, cantidad: int = FOTOGRAMAS) -> list[dict]:
                 continue
             cuadro = girar(cuadro, angulo)
             caras = detect_faces(cv2.cvtColor(cuadro, cv2.COLOR_BGR2RGB))
-            if len(caras) != 1:
+            if personas(caras) != 1:
                 continue
-            cara = caras[0]
+            cara = pick_best_face(caras)
             giro, inclinacion = pose(cara.row)
             x1, y1, x2, y2 = (int(v) for v in cara.bbox)
             gris = cv2.cvtColor(cuadro[max(0, y1):max(0, y2), max(0, x1):max(0, x2)], cv2.COLOR_BGR2GRAY)

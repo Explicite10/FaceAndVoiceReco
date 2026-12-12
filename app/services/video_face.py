@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 
 from app.services.antispoof import real_probability
-from app.services.face_engine import Face, de_frente, detect_faces, pick_best_face, pose
+from app.services.face_engine import Face, de_frente, detect_faces, personas, pick_best_face, pose
 from app.services.image_quality import sharpness
 from app.services.orientacion import girar, orientacion
 
@@ -80,8 +80,9 @@ def best_faces_by_segment(
             frame_bgr = girar(frame_bgr, angulo)
             frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
             faces = detect_faces(frame_rgb)
-            max_faces = max(max_faces, len(faces))
-            if len(faces) > 1:
+            n_personas = personas(faces)
+            max_faces = max(max_faces, n_personas)
+            if n_personas > 1:
                 multi_face_frames += 1
                 if first_multi_face_sec is None:
                     first_multi_face_sec = round(time_sec, 2)

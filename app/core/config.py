@@ -42,6 +42,10 @@ class Settings(BaseModel):
     # Solo en el video (la INE trae una segunda foto "fantasma"). Se rechaza si hay
     # mas de una cara en al menos N de los cuadros analizados (~6 por segundo).
     multi_face_min_frames: int = 3
+    # Confianza minima del detector para contar una cara ADEMAS de la principal. Las caras
+    # reales salen con 0.9 o mas; objetos del fondo (adornos con luces, cuadros, peluches)
+    # pasan el 0.6 del detector con 0.6-0.7 y rechazaban a gente que estaba sola.
+    multi_face_min_score: float = float(os.getenv("MULTI_FACE_MIN_SCORE", "0.75"))
 
     # Porcentaje mostrado: sigmoide centrada en sim_threshold.
     score_k: float = 18.0
